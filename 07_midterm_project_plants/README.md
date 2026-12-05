@@ -13,7 +13,7 @@
 2. EDA is in `restart_2.ipynb`
 3. Model Training is in `restart_2.ipynb`
 4. Model exported to a script is here: /homework/07_midterm_project_plants/original_working_files/
-5. Reproducability can be tested using instructionss in `restart_2.ipynb`
+5. Reproducability can be tested using instructions in `restart_2.ipynb`
 6. Model deployment instructions can be reviewed in `restart_2.ipynb`
 7. Dependencies are documented here:
    - /homework/07_midterm_project_plants/plants_package/pyproject.toml
