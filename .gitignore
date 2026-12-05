@@ -216,4 +216,7 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# SAVE GITHUB STORAGE BY IGNORING THESE FILES AND DIRECTORIES
 07_midterm_project_trees/data/bundle.zip
+08_deep_learning/data
