@@ -220,3 +220,4 @@ __marimo__/
 # SAVE GITHUB STORAGE BY IGNORING THESE FILES AND DIRECTORIES
 07_midterm_project_trees/data/bundle.zip
 08_deep_learning/data
+09_serverless/lesson/lesson_5_artifacts/
