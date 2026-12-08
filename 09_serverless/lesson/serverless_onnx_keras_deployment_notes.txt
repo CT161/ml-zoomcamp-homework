@@ -1,0 +1,245 @@
+====================================================
+ONNX Serverless 
+====================================================
+PART 1 - SETUP
+1. Create a new directory named 'keras'
+2. download the keras model
+	```
+		!wget https://github.com/DataTalkClub/machine-learning-zoomcamp/releases/download/d1-models/clothing-model-new.keras
+	```
+	
+3. Prepare model for Lambda
+	this requires first converting the model to 
+	'tensorflow', then converting the 'tensorflow' model 
+	to an ONNX format
+	
+	Convert to 'tensorflow'
+	```
+		import tensorflow as tf
+			from tensorflow import keras
+			
+			model = keras.models.load_model('./clothing-model/h5')
+			
+			tf.saved_model.save(model, 'clothing-model')
+	```	
+		
+4. (OPTIONAL) Inspect what is inside the saved model using the 
+'saved_model_cli' utility
+
+	```
+		saved_model_cli show --dir clothing-model --all 
+	```
+	
+5. create a new script named 'convert-saved-model.py' to export the 
+keras model and store it in the '/keras/models' directory
+(we should also move the 'clothing-model-new_savedmodel" model file 
+into this directory)
+	
+	```
+		from tensorflow import keras
+	```
+	
+6. In lesson, a docker container was run that was preloaded with 
+'tensorflow' and 'onnx'
+	
+	```
+		docker run -it --rm \ 
+		  -v /$(pwd)/models:/models \ 
+		  agrigorev/tensorflow-onnx-runtime
+	```
+	this command should be run from a terminal in the /keras directory 
+	
+		it should generate a file called 'clothing-model-new_savedmodel'
+7. 
+	```
+		model = keras.models.load_model('clothing-model-new.keras')
+		model.export("clothing-model-new_savedmodel")
+	```
+	
+8. Convert to ONNX format 
+	```
+		python -m tf2onnx.convert \ 
+		  --saved-model clothing-model-new_savedmodel \ 
+		  -- opset 13 \ 
+		  --output clothing-model-new.onnx 
+	```
+	
+ALTERNATIVE: Download a pre-formatted ONNX version of the model with 
+
+	```
+		!wget https://github.com/DataTalkClub/machine-learning-zoomcamp/releases/download/dl-models/clothing-model-new.onnx 
+	```
+	
+9. move the model into the '/keras/models/' directory
+
+PART 2 - Get the ONNX runtime so that you can run the model 
+	```
+		pip install onnxruntime
+	```
+	
+PART 3 - Using the ONNX formatted model
+1. Open jupyter
+	
+	```
+		import onnxruntime as ort
+		onnx_model_path = "clothing-model-new.onnx"
+		session 		= ort.InferenceSession(onnx_model_path, providers=["CPUExecutionProvider"])
+		
+		inputs 			= session.get_inputs()
+		outputs 		= session.get_outputs()
+		
+		input_name 		= inputs[0].name
+		output_name 	= outputs[0].name 
+		
+		print(input_name)
+		print(output_name)
+		
+	   #TESTING Video 1:08
+	   # pants image for testing
+		url 			= 'https://bit.ly/mlbookcamp-pants'
+		X 				= preprocessor.from_url(url)
+		
+		preds 			= session.run( output_name, (input_name: X) )
+		
+		print(preds[0])
+		
+		print(preds[0][0])
+		
+		float_predictions = preds[0][0].tolist()
+		print(float_predictions)
+		
+		
+		classes			=	[
+								'dress',
+								'hat',
+								'longsleeve',
+								'outwear'',
+								'pants',
+								'shirt',
+								'shoes',
+								'shorts',
+								'skirt',
+								't-shirt'
+							]
+
+		print(dict(zip(classes, predictions)))
+	```
+	
+	NOTE: Use 'from keras_image_helper import create_preprocessor'
+	
+			This code imports only the function thta is needed to
+			convert an image into a numpy array.  
+			
+			It is important as it dramatically reduces the size of the 
+			docker container.
+			Without this line, you would have to include all of tensorflow 
+			(and its dependencies) in the docker container when only one 
+			function from the entire package is used
+			- the 'tensorflow' is huge and requires about 1.2 GB of disk
+			storage without considering the amount of disk space required
+			for tensorflow's package dependencies
+			
+			REFERENCE: in comparison, 'pytorch' requires ~150 MB of space 
+	
+PART 4 - Lambda function - video ~1:10
+1. Create a new file in the /keras directory
+	lambda_function.py 
+2. Crate lambda function
+	# all function parts outside of 'lambda_handler' are run only when 
+	# the function is first loaded and will be automatically destroyed 
+	# when the Lambda service times out after going too long without 
+	# receiving a request 
+	# 
+	
+	```
+		import onnxruntime as ort 
+		from keras_image_helper import create_preprocessor 
+		
+		session 		= ort.InferenceSession(onnx_model_path, providers=["CPUExecutionProvider"])
+		
+		inputs 			= session.get_inputs()
+		outputs 		= session.get_outputs()
+		
+		input_name 		= inputs[0].name
+		output_name 	= outputs[0].name 
+		
+		preprocessor = create_preprocessor('xception', target_size=(299, 299))
+		
+		classes			=	[
+								'dress',
+								'hat',
+								'longsleeve',
+								'outwear'',
+								'pants',
+								'shirt',
+								'shoes',
+								'shorts',
+								'skirt',
+								't-shirt'
+							]
+		
+		# 'lambda_handler' is executed with every request
+		def lambda_handler(event, context):
+			url 		= event['url']
+			X 			= preprocessor.from.url(url)
+			session_run	= session.run([output_name], {input_name: X})
+			float_predictions = session_run[0][0].tolist()
+			result dict(zip(classes, float_predictions))
+			return result
+	```
+	
+PART 5 - Create Dockerfile 
+1. Create 'Dockerfile' in the '/keras' directory
+2. Fill Dockerfile contents
+	```
+		FROM public.ecr.aws/lambda/python:3:13
+		
+		RUN pip install onnxruntime keras-image-helper
+		
+		COPY clothing-model-new.onnx . 
+		COPY lambda_function.py . 
+		
+		CMD ["lambda_function.lambda_handler
+	```
+	
+3. Build Docker container
+	```
+		docker build -t clothing-keras 
+	```
+	
+4. Run the image
+	# -it 	run in interactive mode (so it can be stopped with CTRL+C)
+	# --rm 	remove the image when it is not running
+	# -p 8080:8080	port mapping 
+	```
+		docker run -it --rm -p 8080:8080 clothing-keras 
+	```
+	
+PART 6 - Test the lambda function 
+1. Copy the 'test.py' file from the 'sklearn' directory 
+2. Edit the test.py file
+	```
+		import requests
+		url = "http://localhost:8080/2015-03-31/functions/function/invocations"
+		
+		request = {
+			url: 'http://bit.ly/mlbookcamp-pants'
+		}
+		
+		result = requests.post(url, json=request).json()
+		print(result)
+	```
+3. Run the test file from a terminal 
+	```
+		python test.py 
+	```
+	
+NEXT STEPS
+1. Create an ECR image 
+2. publish the image in the ECR repository
+3. Create an AWS Lambda function 
+4. Configure lambda function 
+	at least 500 MB of RAM 
+	start with 30 second timeout and increase to 1 minute if necessary
+	
+	

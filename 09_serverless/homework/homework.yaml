@@ -1,0 +1,20 @@
+schema_version: 2
+content_id: 38e7e34c-9fb3-41f8-877d-5d55f64a8669
+slug: hw09
+title: "Homework 9: Serverless Deep Learning"
+instructions_path: homework.md
+due_at: "2026-12-07T23:00:00Z"
+initial_state: open
+form:
+  homework_url: true
+  time_spent_lectures: true
+  time_spent_homework: true
+  faq_contribution: true
+  learning_in_public_cap: 7
+questions:
+  - content_id: 4fdf47e6-ee5c-4720-b1e2-26b50830ade6
+    id: reflection
+    type: free_form_long
+    answer_type: any
+    prompt: "Describe one practical idea you took from this module."
+    points: 0
