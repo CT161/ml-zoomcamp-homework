@@ -6,8 +6,7 @@
 	ENV PATH="/code/.venv/bin:$PATH"
 
 	COPY "pyproject.toml" "uv.lock" ".python-version" ./
-	RUN uv sync --locked
-
+RUN uv sync --locked --no-install-project
 	COPY "app.py" "clothing-model.onnx" ./
 
 	EXPOSE 8080

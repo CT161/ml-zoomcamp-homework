@@ -190,6 +190,10 @@ TESTING
 	uv run uvicorn app:app --host 0.0.0.0 --port 8080 --reload
 	```
 	
+	```
+	http://localhost:8080/docs
+	```
+	
 === VIDEO BOOKMARK - 22:30/01:24:54 ===
 	
 	
@@ -238,25 +242,565 @@ SINCE THE WEB SERVICE WORKS, THE NEXT STEP IS TO CREATE A DOCKER IMAGE
 	```
 Build the docker image
 	
+	build the docker container
 	```
-	docker build -t clothing-classifier 
+	docker build -t clothing-classifier:v1 . 
+	```
+	
+	Start the docker container
+	```
+	docker run -it --rm -p 8080:8080 clothing-classifier:v1
+	```
+	
+	Test the docker container 
+	```
+	$body = @{
+		url = "http://bit.ly/mlbookcamp-pants"
+	} | ConvertTo-Json	
+
+	Invoke-RestMethod `
+		-Uri "http://localhost:8080/predict" `
+		-Method Post `
+		-Headers @{ Accept = "application/json" } `
+		-ContentType "application/json" `
+		-Body $body
+	```
+	
+	testing
+	=== VIDEO BOOKMARK - 42:18 / 01:24:53 ===
+
+==================================================================
+kubernmetes
+==================================================================
+=== VIDEO BOOKMARK - 46:18 / 01:24:54
+
+---------------------------------------------------------
+==Kubernetes==	==Description============================
+==Vocabulary	=========================================
+---------------------------------------------------------
+NODE 			host computer
+POD				Docker image instance 
+DEPLOYMENT		a collection of pods
+				 made from the same docker image/image tag 
+LOAD BALANCER	a [SERVICE] that sits in front of the deployment 
+				 determines in realtime which pod inside of the should deployment receive a new request
+HPA				HORIZONTAL POD AUTOSCALER
+				 Monitors activity in realtime and decides when	
+				 a new pod is needed/no longer needed 
+INGRESS		
+----	
+CONTROL PLANE	a collection of components that coordinate the 
+				 kubernetes cluster.  
+				 There is not one single 'orchestrator' processing 
+KUBELET			exists in the [WORKER NODE] and performs the 
+				 [LIVENESS AND READINESS] probes.  If [LIVENESS} probes  fail, kubernetes can restart the container. When
+				 [READINESS] fails, the [POD] is marked as NOT READY 
+				 and stops receiving [SERVICE] (load balancer) traffic.
+				 Helps networking components route traffic.
+CONTROLLERS		compares actual cluster state against desired 
+				 state (as defined in 'deployment.yaml' and makes changes to bring them closer.  This includes recreating [PODS] 
+				 and the requested replica count 
+KUBE-SCHEDULER	chooses a [WORKER NODE] for each new, unscheduled [POD],
+				 considering resource requests and scheduling constraints
+KUBE-APISERVER	accepts requests and provides the [KUBERNETES API]
+				 [etcd] stores the cluster state
+
+
+---------------------------------------------------------
+====
+DEPLOYMENT		defined in YAML files
+
+=== CREATE DEPLOYMENT MANAFEST (deployment.yaml) ===
+	```
+	apiVersion: apps/v1
+	kind: Deployment
+	metadata:
+	  name: clothing-classifier
+	  labels:
+		app: clothing-classifier
+	spec:
+	  replicas: 2					# create two container instances (pods)
+	  selector:
+		matchLabels:
+		  app: clothing-classifier
+	  template:						# template defines a pod
+		metadata:
+		  labels:
+			app: clothing-classifier
+		spec:
+		  containers:				# define container to run inside of a pod
+		  - name: clothing-classifier	# [container name]
+			image: clothing-classifier:v1	# [docker image] name (with tag) - update tag in yaml whenever container image is updated
+			imagePullPolicy: Never	# do not download the image - container image must already be inside the container runtime on the node where the [Pod] runs
+			ports:
+			- containerPort: 8080	# port the container expects to use - access to port is brokered by a [kubernetes service] a/k/a [load balancer] 
+			resources:
+			  requests:				# sets [default resources assignment] when scheduling the [Pod]
+				memory: "256Mi"		# default memory to allocate to pod used to receive a request
+				cpu: "250m"			# default CPU CORE allocation is 250 millicpus (250/1000 of a CPU core used to receive a request)
+			  limits:
+				memory: "512Mi"		# max memory allocation when a [Pod] is processing a request
+				cpu: "500m"			# max CPU CORE allocation when a [Pod] is processing a request)
+			livenessProbe:			# defines URL to use when kubernetes orchestrator performs a health check - kubernetes performs a health check every 10 seconds
+			  httpGet:
+				path: /health
+				port: 8080
+			  initialDelaySeconds: 10
+			  periodSeconds: 10
+			readinessProbe:
+			  httpGet:
+				path: /health
+				port: 8080
+			  initialDelaySeconds: 5
+			  periodSeconds: 5
+	```
+=== VIDEO BOOKMARK - 53:50 / 01:24:54
+---------------------------------------------------------
+START 'kind' (Kubernetes IN Docker)
+---------------------------------------------------------
+1. Create a KIND cluster
+	```
+	kind create cluster --name mlzoomcamp
+	```
+	
+=== VIDEO BOOKMARK - 59:05 / 01:24:54
+We need to load the image into Kind.  Kind clusters run in Docker, so they can't access images from your local Docker daemon by default. 
+
+	```
+	kind load docker-image clothing-classifier:v1 --name mlzoomcamp
+	```
+	
+3. Deploy the kubernetes cluster 
+	```
+	kubectl apply -f deployment.yaml
+	```
+
+---------------------------------------------------------
+MONITORING CHECKS
+---------------------------------------------------------
+	```
+	PS C:\Users\duffl\anaconda3\_CT161_GitHub_Repos\ml-zoomcamp-homework\10_kubernetes\lesson\service\k8s> kubectl get deployments                        
+		NAME                  READY   UP-TO-DATE   AVAILABLE   AGE
+		clothing-classifier   2/2     2            2           115s
+
+	PS C:\Users\duffl\anaconda3\_CT161_GitHub_Repos\ml-zoomcamp-homework\10_kubernetes\lesson\service\k8s> kubectl get pods   
+		NAME                                   READY   STATUS    RESTARTS   AGE
+		clothing-classifier-5545d7fb85-5n4j8   1/1     Running   0          3m27s
+		clothing-classifier-5545d7fb85-rrfvh   1/1     Running   0          3m27s
+
+	PS C:\Users\duffl\anaconda3\_CT161_GitHub_Repos\ml-zoomcamp-homework\10_kubernetes\lesson\service\k8s> kind get clusters  
+		mlzoomcamp     
+
+	PS C:\Users\duffl\anaconda3\_CT161_GitHub_Repos\ml-zoomcamp-homework\10_kubernetes\lesson\service\k8s> kubectl describe deployment clothing-classifier
+		Name:                   clothing-classifier
+		Namespace:              default
+		CreationTimestamp:      Sat, 12 Dec 2026 09:37:56 -0500
+		Labels:                 app=clothing-classifier
+		Annotations:            deployment.kubernetes.io/revision: 1
+		Selector:               app=clothing-classifier
+		Replicas:               2 desired | 2 updated | 2 total | 2 available | 0 unavailable
+		StrategyType:           RollingUpdate
+		MinReadySeconds:        0
+		RollingUpdateStrategy:  25% max unavailable, 25% max surge
+		Pod Template:
+		  Labels:  app=clothing-classifier
+		  Containers:
+		   clothing-classifier:
+			Image:      clothing-classifier:v1
+			Port:       8080/TCP
+			Host Port:  0/TCP
+			Limits:
+			  cpu:     500m
+			  memory:  512Mi
+			Requests:
+			  cpu:         250m
+			  memory:      256Mi
+			Liveness:      http-get http://:8080/health delay=10s timeout=1s period=10s successThreshold=1 failureThreshold=3
+			Readiness:     http-get http://:8080/health delay=5s timeout=1s period=5s successThreshold=1 failureThreshold=3
+			Environment:   <none>
+			Mounts:        <none>
+		  Volumes:         <none>
+		  Node-Selectors:  <none>
+		  Tolerations:     <none>
+		Conditions:
+		  Type           Status  Reason
+		  ----           ------  ------
+		  Available      True    MinimumReplicasAvailable
+		  Progressing    True    NewReplicaSetAvailable
+		OldReplicaSets:  <none>
+		NewReplicaSet:   clothing-classifier-5545d7fb85 (2/2 replicas created)
+		Events:
+		  Type    Reason             Age    From                   Message
+		  ----    ------             ----   ----                   -------
+		  Normal  ScalingReplicaSet  5m55s  deployment-controller  Scaled up replica set clothing-classifier-5545d7fb85 from 0 to 2
+  
+---------------------------------------------------------
+View logs:
+---------------------------------------------------------
+	```
+	kubectl logs -l app=clothing-classifier --tail=20
+		INFO:     10.244.0.1:45664 - "GET /health HTTP/1.1" 200 OK
+		INFO:     10.244.0.1:33116 - "GET /health HTTP/1.1" 200 OK
+		INFO:     10.244.0.1:33132 - "GET /health HTTP/1.1" 200 OK
+		INFO:     10.244.0.1:33140 - "GET /health HTTP/1.1" 200 OK
+		INFO:     10.244.0.1:50590 - "GET /health HTTP/1.1" 200 OK
+		INFO:     10.244.0.1:50604 - "GET /health HTTP/1.1" 200 OK
+		INFO:     10.244.0.1:50610 - "GET /health HTTP/1.1" 200 OK
+		INFO:     10.244.0.1:38316 - "GET /health HTTP/1.1" 200 OK
+		INFO:     10.244.0.1:38330 - "GET /health HTTP/1.1" 200 OK
+		INFO:     10.244.0.1:38338 - "GET /health HTTP/1.1" 200 OK
+		INFO:     10.244.0.1:52086 - "GET /health HTTP/1.1" 200 OK
+		INFO:     10.244.0.1:52092 - "GET /health HTTP/1.1" 200 OK
+		INFO:     10.244.0.1:52094 - "GET /health HTTP/1.1" 200 OK
+		INFO:     10.244.0.1:35140 - "GET /health HTTP/1.1" 200 OK
+		INFO:     10.244.0.1:35146 - "GET /health HTTP/1.1" 200 OK
+		INFO:     10.244.0.1:35154 - "GET /health HTTP/1.1" 200 OK
+		INFO:     10.244.0.1:40146 - "GET /health HTTP/1.1" 200 OK
+		INFO:     10.244.0.1:40154 - "GET /health HTTP/1.1" 200 OK
+		INFO:     10.244.0.1:40160 - "GET /health HTTP/1.1" 200 OK
+		INFO:     10.244.0.1:35636 - "GET /health HTTP/1.1" 200 OK
+		INFO:     10.244.0.1:38652 - "GET /health HTTP/1.1" 200 OK
+		INFO:     10.244.0.1:57096 - "GET /health HTTP/1.1" 200 OK
+		INFO:     10.244.0.1:57110 - "GET /health HTTP/1.1" 200 OK
+		INFO:     10.244.0.1:57118 - "GET /health HTTP/1.1" 200 OK
+		INFO:     10.244.0.1:43198 - "GET /health HTTP/1.1" 200 OK
+		INFO:     10.244.0.1:43208 - "GET /health HTTP/1.1" 200 OK
+		INFO:     10.244.0.1:43210 - "GET /health HTTP/1.1" 200 OK
+		INFO:     10.244.0.1:49366 - "GET /health HTTP/1.1" 200 OK
+		INFO:     10.244.0.1:49374 - "GET /health HTTP/1.1" 200 OK
+		INFO:     10.244.0.1:49382 - "GET /health HTTP/1.1" 200 OK
+		INFO:     10.244.0.1:54690 - "GET /health HTTP/1.1" 200 OK
+		INFO:     10.244.0.1:54700 - "GET /health HTTP/1.1" 200 OK
+		INFO:     10.244.0.1:54708 - "GET /health HTTP/1.1" 200 OK
+		INFO:     10.244.0.1:60724 - "GET /health HTTP/1.1" 200 OK
+		INFO:     10.244.0.1:60740 - "GET /health HTTP/1.1" 200 OK
+		INFO:     10.244.0.1:60744 - "GET /health HTTP/1.1" 200 OK
+		INFO:     10.244.0.1:41094 - "GET /health HTTP/1.1" 200 OK
+		INFO:     10.244.0.1:41096 - "GET /health HTTP/1.1" 200 OK
+		INFO:     10.244.0.1:41110 - "GET /health HTTP/1.1" 200 OK
+		INFO:     10.244.0.1:53686 - "GET /health HTTP/1.1" 200 OK
 	```
 
 
 
 
+/////////////
+kubectl cluster-info --context kind-mlzoomcamp
+////
+To further debug and diagnose cluster problems, use 'kubectl cluster-info dump'
+/////////////
 
 
+---------------------------------------------------------
+CREATE k8s SERVICE MANAFEST 
+=== VIDEO BOOKMARK -0 / 01:24:54
+---------------------------------------------------------
+1. Move to the kubernetes directory 
+	```
+	cd 'C:\Users\duffl\anaconda3\_CT161_GitHub_Repos\ml-zoomcamp-homework\10_kubernetes\lesson\service\k8s' 
+	```
+2. deploy the service
+	```
+	kubectl apply -f ./service.yaml
+	```
+3. Check the kubernetes service 
+	```
+	PS C:\Users\duffl\anaconda3\_CT161_GitHub_Repos\ml-zoomcamp-homework\10_kubernetes\lesson\service\k8s> kubectl get services
+		NAME                  TYPE        CLUSTER-IP    EXTERNAL-IP   PORT(S)          AGE
+		clothing-classifier   NodePort    10.96.70.27   <none>        8080:30080/TCP   49s
+		kubernetes            ClusterIP   10.96.0.1     <none>        443/TCP          112m
 
-=== VIDEO BOOKMARK - 
-=== VIDEO BOOKMARK - 
-=== VIDEO BOOKMARK - 
-=== VIDEO BOOKMARK - 
-=== VIDEO BOOKMARK - 
-=== VIDEO BOOKMARK - 
-=== VIDEO BOOKMARK - 
-=== VIDEO BOOKMARK - 
-=== VIDEO BOOKMARK - 
-=== VIDEO BOOKMARK - 
+	PS C:\Users\duffl\anaconda3\_CT161_GitHub_Repos\ml-zoomcamp-homework\10_kubernetes\lesson\service\k8s> kubectl describe service clothing-classifier
+		Name:                     clothing-classifier
+		Namespace:                default
+		Labels:                   <none>
+		Annotations:              <none>
+		Selector:                 app=clothing-classifier
+		Type:                     NodePort
+		IP Family Policy:         SingleStack
+		IP Families:              IPv4
+		IP:                       10.96.70.27
+		IPs:                      10.96.70.27
+		Port:                     <unset>  8080/TCP
+		TargetPort:               8080/TCP
+		NodePort:                 <unset>  30080/TCP
+		Endpoints:                10.244.0.5:8080,10.244.0.6:8080
+		Session Affinity:         None
+		External Traffic Policy:  Cluster
+		Internal Traffic Policy:  Cluster
+		Events:                   <none>
+	```
 
+==================================================================
+TESTING THE DEPLOYED SERVICE
+=== VIDEO BOOKMARK - 0 / 01:24:54
+==================================================================
+With NodePort, the service is accessible on localhost:30080:
+
+Check the health endpoint:
+	```BASH
+	curl http://localhost:30080/health
+	```
+
+	``` PS 
+	Invoke-RestMethod -Uri "http://localhost:30080/health" -Method Get
+	
+		Uri "http://localhost:30080/health" -Method Get
+		Invoke-RestMethod : Unable to connect to the remote server
+		At line:1 char:1
+		+ Invoke-RestMethod -Uri "http://localhost:30080/health" 
+		-Method Get
+		+ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+		~~~~~~~~
+			+ CategoryInfo          : InvalidOperation: (System.Net 
+		   .HttpWebRequest:HttpWebRequest) [Invoke-RestMethod], We  
+		  bException
+			+ FullyQualifiedErrorId : WebCmdletWebResponseException 
+		   ,Microsoft.PowerShell.Commands.InvokeRestMethodCommand
+		 
+	```
+This does not work because the [kind] cluster is not configured for `NodePort` The work around is to introduce port forwarding
+	```
+	kubectl port-forward service/clothing-classifier 30080:8080
+	
+		Forwarding from 127.0.0.1:30080 -> 8080
+		Forwarding from [::1]:30080 -> 8080
+	```
+	
+	```
+	PS C:\Users\duffl\anaconda3\_CT161_GitHub_Repos\ml-zoomcamp-homework\10_kubernetes\lesson\service\k8s> Invoke-RestMethod -Uri "http://localhost:8080/health" -Method Get 
+
+		status 
+		------ 
+		healthy
+		```
+
+==================================================================
+Horizontal Pod Autoscaling
+=== VIDEO BOOKMARK - 0 / 01:24:54
+==================================================================
+Kubernetes can automatically scale your application based on CPU or memory usage.
+
+TODO describe what HPA is and give a simple example
+
+First, we need metrics-server for HPA to work. Install it in kubectl:
+
+	```
+	kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/latest/download/components.yaml
+	```
+
+	```
+	PS C:\Users\duffl\anaconda3\_CT161_GitHub_Repos\ml-zoomcamp-homework\10_kubernetes\lesson\service\k8s> kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/latest/download/components.yaml
+		serviceaccount/metrics-server created
+		clusterrole.rbac.authorization.k8s.io/system:aggregated-metrics-reader created
+		clusterrole.rbac.authorization.k8s.io/system:metrics-server created
+		rolebinding.rbac.authorization.k8s.io/metrics-server-auth-reader created
+		clusterrolebinding.rbac.authorization.k8s.io/metrics-server:system:auth-delegator created
+		clusterrolebinding.rbac.authorization.k8s.io/system:metrics-server created
+		service/metrics-server created
+		deployment.apps/metrics-server created
+		apiservice.apiregistration.k8s.io/v1beta1.metrics.k8s.io created
+	```
+
+------------------------------------------------------------------
+HPA - install metrics-server 
+=== VIDEO BOOKMARK - 0 / 01:24:54
+------------------------------------------------------------------
+Metrics Server is a small Kubernetes add-on that gathers recent CPU and 
+memory usage from nodes and Pods and makes it available through the 
+Kubernetes Metrics API. You can use that data with commands such as:
+	```
+	kubectl top nodes
+	kubectl top pods
+	```
+It also supplies resource metrics to autoscaling components such as the Horizontal Pod Autoscaler (HPA). For example, an HPA can use CPU usage to decide whether to increase or decrease a Deployment’s replica count. 
+
+Metrics Server is not the component that performs your Deployment’s liveness or readiness health checks—that’s the kubelet. It also isn’t a long-term monitoring or metrics-history system; it provides recent resource-usage data for basic inspection and autoscaling
+
+------------------------------------------------------------------
+HPA - patch metrics-server for `kind`
+0 / 01:24:54
+------------------------------------------------------------------
+For Kind, we need to patch metrics-server to work without TLS:
+
+	```
+	kubectl patch -n kube-system deployment metrics-server --type=json -p '[{"op":"add","path":"/spec/template/spec/containers/0/args/-","value":"--kubelet-insecure-tls"}]'
+	```
+	
+-n kube-system 				targets the namespace where Metrics Server
+							 commonly runs.
+deployment metrics-server	selects that Deployment.
+--type=json 				applies a JSON Patch.
+
+The patch appends `--kubelet-insecure-tls` to the first container’s `args` list. 
+Updating the Pod template causes Kubernetes to replace the Deployment’s Pods.
+
+------------------------------------------------------------------
+ In some local clusters, including certain kind setups, the kubelet 
+ certificate may not be signed by a CA Metrics Server trusts, or may not 
+ match the node address it connects to. Certificate verification then 
+ fails, so Metrics Server can’t collect metrics and commands like kubectl 
+ top won’t work. This patch does not turn off TLS encryption; it tells 
+ metrics-server to skip verifying the kubelets TLS certificate when 
+ scraping node metrics over HTTPS.  This is a local development workaround
+ and not a requirement for 'kind' or for deploying an app.  this effects 
+ metrics-server's connections to kubelets, not your apps '/health' probe
+ or the APIs service connections.  In a production cluster, prefer configuring kubelet certificates that Metrics Server can verify rather than disabling verification
+
+Wait for metrics-server to be ready:
+	```
+	kubectl get deployment metrics-server -n kube-system
+	```
+	
+	```
+	PS C:\Users\duffl\anaconda3\_CT161_GitHub_Repos\ml-zoomcamp-homework\10_kubernetes\lesson\service\k8s> kubectl get deployment metrics-server -n kube-system                            
+		NAME             READY   UP-TO-DATE   AVAILABLE   AGE        
+		metrics-server   0/1     1            0           17m
+	```
+---------------------------------------------------------
+HPA - HORIZONTAL POD AUTOSCALER
+=== VIDEO BOOKMARK - 0 / 01:24:54
+---------------------------------------------------------
+1. Move to the kubernetes directory 
+	```
+	cd 'C:\Users\duffl\anaconda3\_CT161_GitHub_Repos\ml-zoomcamp-homework\10_kubernetes\lesson\service\k8s' 
+	```
+	
+2. Create `hpa.yaml` - this automatically adds/removes Pods based upon load
+	```
+	apiVersion: autoscaling/v2
+	kind: HorizontalPodAutoscaler
+	metadata:
+	  name: clothing-classifier-hpa
+	spec:
+	  scaleTargetRef:
+		apiVersion: apps/v1
+		kind: Deployment
+		name: clothing-classifier
+	  minReplicas: 2				# min numbers of Pods (docker image instances)
+	  maxReplicas: 10				# max number of Pods (docker image instances)
+	  metrics:
+	  - type: Resource
+		resource:
+		  name: cpu
+		  target:
+			type: Utilization
+			averageUtilization: 50	# target is 50% CPU utilization
+	```
+
+---------------------------------------------------------
+Test autoscaling
+=== VIDEO BOOKMARK - 0 / 01:24:54
+---------------------------------------------------------
+1. Move to the kubernetes directory 
+	```
+	cd 'C:\Users\duffl\anaconda3\_CT161_GitHub_Repos\ml-zoomcamp-homework\10_kubernetes\lesson\service\k8s' 
+	```
+	
+2. Create `load_test.py` 
+	```
+	import time
+	import requests
+
+	from concurrent.futures import ThreadPoolExecutor, as_completed
+
+
+	url = 'http://localhost:30080/predict'
+
+	request_data = {
+		"url": "http://bit.ly/mlbookcamp-pants"
+	}
+
+	def send_request(_):
+		try:
+			response = requests.post(url, json=request_data, timeout=5)
+			return response.status_code
+		except Exception as e:
+			return f"Error: {e}"
+
+
+	print("Starting load test...")
+
+	print("Watch HPA with: kubectl get hpa -w")
+	print("Watch pods with: kubectl get pods -w")
+
+	num_requests = 1000
+	concurrent_workers = 50
+
+
+	print(f"Sending {num_requests} requests with {concurrent_workers} concurrent workers")
+	print()
+
+	start_time = time.time()
+
+
+	with ThreadPoolExecutor(max_workers=concurrent_workers) as executor:
+		futures = [executor.submit(send_request, i) for i in range(num_requests)]
+		results = [future.result() for future in as_completed(futures)]
+
+
+	end_time = time.time()
+	duration = end_time - start_time
+
+	success_count = sum(1 for r in results if r == 200)
+	error_count = len(results) - success_count
+
+
+	print("Load test complete!")
+
+	print(f"Duration: {duration:.2f} seconds")
+	print(f"Requests per second: {len(results)/duration:.2f}")
+	print(f"Successful requests: {success_count}")
+	print(f"Failed requests: {error_count}")
+	print()
+	```
+3. verify that you can access the endpoint
+	```BASH
+	curl http://localhost:30080/health
+	```
+
+	``` PS 
+	Invoke-RestMethod -Uri "http://localhost:30080/health" -Method Get
+	
+		Uri "http://localhost:30080/health" -Method Get
+		Invoke-RestMethod : Unable to connect to the remote server
+		At line:1 char:1
+		+ Invoke-RestMethod -Uri "http://localhost:30080/health" 
+		-Method Get
+		+ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+		~~~~~~~~
+			+ CategoryInfo          : InvalidOperation: (System.Net 
+		   .HttpWebRequest:HttpWebRequest) [Invoke-RestMethod], We  
+		  bException
+			+ FullyQualifiedErrorId : WebCmdletWebResponseException 
+		   ,Microsoft.PowerShell.Commands.InvokeRestMethodCommand
+		 
+	```
+4. Run the test 
+	```
+	uv run python load_test.py
+	```
+
+While running the load test, watch the HPA in another terminal:
+	```
+	kubectl get hpa -w
+	```
+	
+5. You should see the number of replicas increase as CPU usage rises.
+Check Pods:
+	```
+	kubectl get pods -w
+	```
+	
+	
+	
+	
+=== VIDEO BOOKMARK - 0 / 01:24:54
+=== VIDEO BOOKMARK - 0 / 01:24:54
+=== VIDEO BOOKMARK - 0 / 01:24:54
+=== VIDEO BOOKMARK - 0 / 01:24:54
+=== VIDEO BOOKMARK - 0 / 01:24:54
+=== VIDEO BOOKMARK - 0 / 01:24:54
+=== VIDEO BOOKMARK - 0 / 01:24:54
+=== VIDEO BOOKMARK - 0 / 01:24:54
 	
