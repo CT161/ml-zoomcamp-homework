@@ -1,0 +1,23 @@
+[project]
+name = "service"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "CT161", email = "chris.taylor.trainingsites@gmail.com" }
+]
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.167.0",
+    "keras-image-helper>=0.0.2",
+    "numpy>=2.4.6",
+    "onnxruntime>=1.32.0",
+    "uvicorn>=0.56.0",
+]
+
+[project.scripts]
+service = "service:main"
+
+[build-system]
+requires = ["uv_build>=0.13.7,<0.14.0"]
+build-backend = "uv_build"

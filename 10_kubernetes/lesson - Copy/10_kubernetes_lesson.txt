@@ -1,0 +1,262 @@
+=======================================================
+10 - Model Deployment with Kubernetes and ONNX
+=======================================================
+Intro:
+  will use ONNX (not tensorflow light) in docker container
+  will use pytorch (not tensorflow with keras)
+
+watch:  
+  04-docker compose
+watch for AWS:  
+  08-eks (k8s in AWS)
+do not watch:
+  02-tensorflow serving (will be using ONNX)
+
+kubernetes lesson builds upon
+  week 05 - deploying ML models wiht FastAPI and uv
+  week 09 - serverless and ONNX
+=======================================================
+Kubernetes is an alternative to 'Docker' for running docker containers
+=== VIDEO BOOKMARK 15:55 / 01:24:54 ===
+=== VIDEO URL: https://www.youtube.com/live/c_CzCsCnWoU ===
+
+Setup - Install chocolatey
+This is a package installer for Windows and *nix
+	```
+	Set-ExecutionPolicy Bypass -Scope Process -Force; [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor 3072; iex ((New-Object System.Net.WebClient).DownloadString('https://community.chocolatey.org/install.ps1'))
+	```
+
+Setup - use chocolatey to install 'kubectl'
+This is the utility we will use to control kubernetes
+You use 'kubectl' to communicate with any kubernetes cluster including
+those hosted in AWS 
+	```
+	choco install kubernetes-cli
+	```
+=== VIDEO BOOKMARK 17:06 / 01:24:54 ===
+find path to 'kubectl'
+	```
+	(Get-Command kubectl).Source
+	```
+	C:\Program Files\Docker\Docker\resources\bin\kubectl.exe
+	
+install 'kind' (kubernetes-in-docker)
+'kind' is a "toy version of kubernetes" that you can run locally
+	navigate to bin directory
+	The below commands also install 'Docker Desktop'
+	```
+	cd "C:\Program Files\Docker\Docker\resources\bin\"
+	choco install kind -y
+	```
+Install 'uv'
+	```
+	pip install uv
+	```
+while in the directory "C:\Users\duffl\anaconda3\_CT161_GitHub_Repos\ml-zoomcamp-homework\10_kubernetes\lesson"
+create a new project
+	```
+	uv init
+	```
+create a new file to hold the model
+	app.py 
+	
+Create a directory called 'service' and download the model 
+	```
+	md service
+	
+	Invoke-WebRequest -Uri "https://github.com/DataTalksClub/machine-learning-zoomcamp/releases/download/dl-models/clothing_classifier_mobilenet_v2_latest.onnx" -OutFile "clothing-model.onnx"
+	```
+
+build the FastAPI service
+	make sure you are in the /service directory
+	
+	```
+	# cd service
+	uv init
+	rm main.py
+	```
+	
+Add packages
+	```
+	uv add fastapi uvicorn onnxruntime keras-image-helper numpy
+	```
+	
+Create FastAPI application
+	download 'app.py' from course website
+	```
+	import	numpy 				as np
+	import	onnxruntime 		as ort
+	from	keras_image_helper	import create_preprocessor
+	from	fastapi				import FastAPI
+	from	pydantic 			import BaseModel, HttpUrl
+	import	uvicorn
+
+	app 					= FastAPI(title="clothing-classifier")
+
+	def preprocess_pytorch_style(X):
+		X 					= X / 255.0
+		
+		mean 				= np.array([0.485, 0.456, 0.406]).reshape(1, 3, 1, 1)
+		std 				= np.array([0.229, 0.224, 0.225]).reshape(1, 3, 1, 1)
+		
+		X 					= X.transpose(0, 3, 1, 2)
+		X 					= (X - mean) / std
+		
+		return X.astype(np.float32)
+
+	preprocessor 			=	create_preprocessor(
+									preprocess_pytorch_style,
+									target_size	= (224, 224)
+								)
+
+	session = ort.InferenceSession(
+		"clothing-model.onnx", providers=["CPUExecutionProvider"]
+	)
+	input_name 				= session.get_inputs()[0].name
+	output_name 			= session.get_outputs()[0].name
+
+	classes 				=	[
+									"dress",
+									"hat",
+									"longsleeve",
+									"outwear",
+									"pants",
+									"shirt",
+									"shoes",
+									"shorts",
+									"skirt",
+									"t-shirt",
+								]
+
+
+	class PredictRequest(BaseModel):
+		url: HttpUrl
+
+
+	class PredictResponse(BaseModel):
+		predictions: dict[str, float]
+		top_class: str
+		top_probability: float
+
+
+	def predict(url: str):
+		X 					= preprocessor.from_url(url)
+		result 				= session.run([output_name], {input_name: X})
+		float_predictions	= result[0][0].tolist()
+		predictions_dict 	= dict(zip(classes, float_predictions))
+		
+		top_class = max(predictions_dict, key=predictions_dict.get)
+		top_probability = predictions_dict[top_class]
+		
+		return predictions_dict, top_class, top_probability
+
+
+	@app.get("/")
+	def root():
+		return {"message": "Clothing Classification Service"}
+
+
+	@app.get("/health")
+	def health():
+		return {"status": "healthy"}
+
+
+	@app.post("/predict", response_model=PredictResponse)
+	def predict_endpoint(request: PredictRequest):
+		predictions, top_class, top_prob = predict(str(request.url))
+		
+		return PredictResponse(
+			predictions		= predictions,
+			top_class		= top_class,
+			top_probability	= top_prob
+		)
+
+
+	if __name__ == "__main__":
+		uvicorn.run(app, host="0.0.0.0", port=8080)
+	```
+NOTE: All kubernetes apps need a health function check so that kubernetes (orchestrator?) will know whether the system is responding
+
+BEST PRACTICE: Include the model directly in your app.  This means that every instance of an image will already be preloaded with the model for a faster start-up.  It also means that if something does not work, you can easilly roll back the change by invoking the last version of the container image by referencing the previous container image tag.  From an OPS perspective, this is way easier as there are no dependencies to satisfy before the image will load.
+
+However, if model is very large, it sometimes makes sense to load the image from a cloud storage container (e.g., S3, ADLS v2) when the container image instance is created.
+
+
+
+==================================================================
+TESTING
+==================================================================
+	```
+	uv run uvicorn app:app --host 0.0.0.0 --port 8080 --reload
+	```
+	
+=== VIDEO BOOKMARK - 22:30/01:24:54 ===
+	
+	
+==================================================================
+SINCE THE WEB SERVICE WORKS, THE NEXT STEP IS TO CREATE A DOCKER IMAGE
+==================================================================
+=== VIDEO BOOKMARK - 39:16:16/01:24:54 ===
+	create a 'Dockerfile' inside of the 'C:\Users\duffl\anaconda3\_CT161_GitHub_Repos\ml-zoomcamp-homework\10_kubernetes\lesson' directory 
+
+	Copy/paste Dockerfile code from the 'fastapi-uv' workshop lesson 
+	
+	Update code to reference the same version of python used when developing the model, and also update the port so it will reference the same port that was used when testing
+
+	```
+	# FROM public.ecr.aws/lambda/python:3.13
+
+	# RUN pip install onnxruntime keras-image-helper==0.0.2
+
+	# ARG MODEL_NAME=clothing_classifier_mobilenet_v2_latest.onnx
+	# ENV MODEL_NAME=${MODEL_NAME}
+
+	# COPY ${MODEL_NAME} ${MODEL_NAME}
+
+	# COPY lambda_function.py ./
+
+	# CMD ["lambda_function.lambda_handler"]
+	
+	
+	FROM python:3.12.1-slim-bookworm
+
+	RUN pip install onnxruntime keras-image-helper==0.0.2
+	
+	COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
+	WORKDIR /code
+
+	ENV PATH="/code/.venv/bin:$PATH"
+
+	COPY "pyproject.toml" "uv.lock" ".python-version" ./
+	RUN uv sync --locked
+
+	COPY "app.py" "clothing-model.onnx" ./
+
+	EXPOSE 8080
+
+	ENTRYPOINT ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8080"]
+	```
+Build the docker image
+	
+	```
+	docker build -t clothing-classifier 
+	```
+
+
+
+
+
+
+
+=== VIDEO BOOKMARK - 
+=== VIDEO BOOKMARK - 
+=== VIDEO BOOKMARK - 
+=== VIDEO BOOKMARK - 
+=== VIDEO BOOKMARK - 
+=== VIDEO BOOKMARK - 
+=== VIDEO BOOKMARK - 
+=== VIDEO BOOKMARK - 
+=== VIDEO BOOKMARK - 
+=== VIDEO BOOKMARK - 
+
+	
