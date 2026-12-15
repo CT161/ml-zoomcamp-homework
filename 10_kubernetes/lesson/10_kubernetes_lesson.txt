@@ -803,4 +803,9 @@ Check Pods:
 === VIDEO BOOKMARK - 0 / 01:24:54
 === VIDEO BOOKMARK - 0 / 01:24:54
 === VIDEO BOOKMARK - 0 / 01:24:54
-	
+
+
+C:\Users\duffl\anaconda3\_CT161_GitHub_Repos\ml-zoomcamp-homework\10_kubernetes\lesson - Copy
+
+
+
