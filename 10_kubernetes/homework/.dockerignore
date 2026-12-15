@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Git
+.git/
+.gitignore
+
+# Local data and secrets
+.env
+*.log
+
+# Keep Docker files in the build context
+Dockerfile
+.dockerignore
+
+# homework artifacts
+*.ipynb
