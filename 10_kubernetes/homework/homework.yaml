@@ -1,0 +1,20 @@
+schema_version: 2
+content_id: a64ed73a-9a4b-4475-9378-47f05a0ae85d
+slug: hw10
+title: "Homework 10: Kubernetes and Model Serving"
+instructions_path: homework.md
+due_at: "2026-12-14T23:00:00Z"
+initial_state: open
+form:
+  homework_url: true
+  time_spent_lectures: true
+  time_spent_homework: true
+  faq_contribution: true
+  learning_in_public_cap: 7
+questions:
+  - content_id: fe2cb1db-8250-411e-b10f-c5f32141b71b
+    id: reflection
+    type: free_form_long
+    answer_type: any
+    prompt: "Describe one practical idea you took from this module."
+    points: 0
