@@ -1,0 +1,4 @@
+batch_size,best_val_loss,best_val_acc,best_checkpoint
+32,0.5480798566331545,0.8032515844585285,tomato__MobileNetV3_Small_bs32__epoch_05__2026-12-24_19-22-08.pth
+16,0.571055577073701,0.8040782584734086,tomato__MobileNetV3_Small_bs16__epoch_04__2026-12-24_19-08-38.pth
+64,0.5837118677213915,0.7963626343345274,tomato__MobileNetV3_Small_bs64__epoch_05__2026-12-24_19-33-33.pth

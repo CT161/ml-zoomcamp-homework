@@ -1,0 +1,18 @@
+{
+  "architecture": "mobilenet_v3_small",
+  "best_epoch": 7,
+  "best_val_loss": 0.5077164369563684,
+  "test_loss": 0.5142165546274211,
+  "test_accuracy": 0.817556411667584,
+  "hyperparameters": {
+    "arch": "mobilenet_v3_small",
+    "num_epochs": 10,
+    "learning_rate": 0.001,
+    "weight_decay": 0.05,
+    "batch_size": 32,
+    "num_workers": 0,
+    "seed": 42,
+    "frozen_backbone": true
+  },
+  "history_csv": "C:\\Users\\duffl\\anaconda3\\_CT161_GitHub_Repos\\ml-zoomcamp-homework\\11_capstone_3\\development\\tomato__mobilenet_v3_small__training_history__2026-12-26_17-40-07.csv"
+}
