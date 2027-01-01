@@ -1,13 +1,17 @@
 # ---------------------------------------------------------------------------
-# PROJECT:   Tomato Disease Identification from Image 
-# FILE:      predict.py
+# PROJECT:   Tomato Disease Classifier
+# PURPOSE:   1. Identify totato health or disease from a leaf image 
+#            2. Define FastAPI application
+# FILE NAME: predict.py
 # FILE PATH: ./service/predict.py
+# MAINTENANCE:
+#            Update line 47 to name an improved checkpoint file whenever the model is retrained
+#            (New checkpint files should be dropped into the service root directory)
 # ---------------------------------------------------------------------------
 from __future__    import annotations # Defer annotation evaluation for forward references in type hints 
 
 import argparse                       # Parses CLI arguments when running the module directly 
 from   dataclasses import dataclass   # Holds the loaded model, transform, labels, and device together 
-# import os                             # 
 from   io          import BytesIO     # Wraps uploaded raw image bytes as a stream for Pillow 
 import asyncio                        # Supports multi-threaded processing 
 import threading                      # Supports multi-threading for concurrent prediction requests
@@ -39,8 +43,8 @@ import torch.nn    as nn              # Neural network layers and head replaceme
 from   torchvision import models      # Pretrained backbones and default weight enums 
 
 # Hardcoded checkpoint directory anchored relative to this file (one level above ./service).
-CHECKPOINT_DIR: Path = Path(__file__).resolve().parents[1] / "development" / "checkpoints"
-CHECKPOINT_FILE = "tomato__MobileNet_V3_Small__epoch_08__2026-12-24_12-11-15.pth"  # Hardcoded checkpoint filename.
+CHECKPOINT_DIR: Path          = Path.cwd()     # In DEV, the parh was 'Path(__file__).resolve().parents[1] / "development" / "checkpoints"'
+CHECKPOINT_FILE               = "tomato__MobileNet_V3_Small__epoch_08__2026-12-24_12-11-15.pth"  # Hardcoded checkpoint filename.
 DEFAULT_CHECKPOINT_PATH: Path = CHECKPOINT_DIR / CHECKPOINT_FILE  # Full path to the locked checkpoint.
 
 # Canonical 10-class tomato disease mapping matching the label order used during training.
@@ -404,6 +408,9 @@ def _parse_args() -> argparse.Namespace:
     parser.add_argument("--top-k",      type = int,  default  = 3,    help = "Number of top classes to return")
     parser.add_argument("--device",     type = str,  default  = None, help = "Override device (cpu or cuda)")
     return parser.parse_args()                                            # Parse CLI flags.
+
+# Create launching point for FastAPI web service
+app         =  create_app()
 
 
 if __name__ == "__main__": 
