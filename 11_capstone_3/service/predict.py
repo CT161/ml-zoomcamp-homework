@@ -45,50 +45,50 @@ DEFAULT_CHECKPOINT_PATH: Path = CHECKPOINT_DIR / CHECKPOINT_FILE  # Full path to
 
 # Canonical 10-class tomato disease mapping matching the label order used during training.
 CLASSES: Dict[int, Dict[str, str]] = {
-    0: {"disease_name": "Tomato__Bacterial_spot", "short_code": "TMBS"},
-    1: {"disease_name": "Tomato_Early_blight", "short_code": "TEB"},
-    2: {"disease_name": "Tomato__Late_blight", "short_code": "TLB"},
-    3: {"disease_name": "Tomato__Leaf_Mold", "short_code": "TLM"},
-    4: {"disease_name": "Tomato__Septoria_leaf_spot", "short_code": "TSLS"},
+    0: {"disease_name": "Tomato__Bacterial_spot",                       "short_code": "TMBS"},
+    1: {"disease_name": "Tomato_Early_blight",                          "short_code": "TEB"},
+    2: {"disease_name": "Tomato__Late_blight",                          "short_code": "TLB"},
+    3: {"disease_name": "Tomato__Leaf_Mold",                            "short_code": "TLM"},
+    4: {"disease_name": "Tomato__Septoria_leaf_spot",                   "short_code": "TSLS"},
     5: {"disease_name": "Tomato__Spider_mites Two-spotted_spider_mite", "short_code": "TSM"},
-    6: {"disease_name": "Tomato__Target_Spot", "short_code": "TTS"},
-    7: {"disease_name": "Tomato__Tomato_Yellow_Leaf_Curl_Virus", "short_code": "TYLCV"},
-    8: {"disease_name": "Tomato__Tomato_mosaic_virus", "short_code": "TMV"},
-    9: {"disease_name": "Tomato___healthy", "short_code": "TH"},
+    6: {"disease_name": "Tomato__Target_Spot",                          "short_code": "TTS"},
+    7: {"disease_name": "Tomato__Tomato_Yellow_Leaf_Curl_Virus",        "short_code": "TYLCV"},
+    8: {"disease_name": "Tomato__Tomato_mosaic_virus",                  "short_code": "TMV"},
+    9: {"disease_name": "Tomato___healthy",                             "short_code": "TH"},
 }
 DEFAULT_CLASS_NAMES: List[str] = [CLASSES[i]["disease_name"] for i in range(len(CLASSES))]  # Fallback order.
 
-ImageInput = Union[str, Path, bytes, Image.Image]         # Accepted image representations for inference.
+ImageInput = Union[str, Path, bytes, Image.Image]                         # Accepted image representations for inference.
 
 
 def _resolve_arch_weights(arch: str) -> Tuple[str, Any]:
     """Normalize an architecture name and return its matching torchvision DEFAULT weights enum."""
-    arch_key = arch.lower().replace("-", "_")             # Normalize kebab-case names to snake_case.
+    arch_key = arch.lower().replace("-", "_")                             # Normalize kebab-case names to snake_case.
 
     if arch_key == "mobilenet_v3_small":
-        return arch_key, models.MobileNet_V3_Small_Weights.DEFAULT  # Small MobileNetV3 transforms.
+        return arch_key, models.MobileNet_V3_Small_Weights.DEFAULT        # Small MobileNetV3 transforms.
     if arch_key == "mobilenet_v3_large":
-        return arch_key, models.MobileNet_V3_Large_Weights.DEFAULT  # Large MobileNetV3 transforms.
+        return arch_key, models.MobileNet_V3_Large_Weights.DEFAULT        # Large MobileNetV3 transforms.
     if arch_key == "resnet18":
-        return arch_key, models.ResNet18_Weights.DEFAULT  # ResNet-18 transforms.
-    raise ValueError(f"Unsupported architecture: {arch!r}")  # Fail fast on unknown backbones.
+        return arch_key, models.ResNet18_Weights.DEFAULT                  # ResNet-18 transforms.
+    raise ValueError(f"Unsupported architecture: {arch!r}")               # Fail fast on unknown backbones.
 
 
 def _build_inference_model(arch: str, num_classes: int) -> nn.Module:
     """Instantiate the backbone with a swapped classification head (`weights=None` avoids downloads)."""
-    arch_key, _ = _resolve_arch_weights(arch)             # Validate architecture before constructing layers.
+    arch_key, _ = _resolve_arch_weights(arch)                             # Validate architecture before constructing layers.
 
     if arch_key == "mobilenet_v3_small":
-        model = models.mobilenet_v3_small(weights=None)   # Build skeleton; weights come from checkpoint.
+        model = models.mobilenet_v3_small(weights=None)                   # Build skeleton; weights come from checkpoint.
         model.classifier[-1] = nn.Linear(model.classifier[-1].in_features, num_classes)  # Swap head.
     elif arch_key == "mobilenet_v3_large":
-        model = models.mobilenet_v3_large(weights=None)   # Build skeleton without downloading weights.
+        model = models.mobilenet_v3_large(weights=None)                   # Build skeleton without downloading weights.
         model.classifier[-1] = nn.Linear(model.classifier[-1].in_features, num_classes)  # Swap head.
     elif arch_key == "resnet18":
-        model = models.resnet18(weights=None)             # Build ResNet-18 skeleton without downloads.
-        model.fc = nn.Linear(model.fc.in_features, num_classes)  # Replace final FC layer.
+        model = models.resnet18(weights=None)                             # Build ResNet-18 skeleton without downloads.
+        model.fc = nn.Linear(model.fc.in_features, num_classes)           # Replace final FC layer.
     else:
-        raise ValueError(f"Unsupported architecture: {arch!r}")  # Defensive guard for completeness.
+        raise ValueError(f"Unsupported architecture: {arch!r}")           # Defensive guard for completeness.
 
     return model
 
@@ -96,36 +96,36 @@ def _build_inference_model(arch: str, num_classes: int) -> nn.Module:
 def _select_device(device: Optional[Union[str, torch.device]] = None) -> torch.device:
     """Resolve an explicit device or auto-select CUDA, then MPS, then CPU."""
     if device is not None:
-        return torch.device(device)                       # Respect caller-specified device override.
+        return torch.device(device)                                       # Respect caller-specified device override.
     if torch.cuda.is_available():
-        return torch.device("cuda")                       # Prefer NVIDIA GPU when available.
+        return torch.device("cuda")                                       # Prefer NVIDIA GPU when available.
     if getattr(torch.backends, "mps", None) and torch.backends.mps.is_available():
-        return torch.device("mps")                        # Fall back to Apple Silicon GPU if supported.
-    return torch.device("cpu")                            # Default to CPU execution.
+        return torch.device("mps")                                        # Fall back to Apple Silicon GPU if supported.
+    return torch.device("cpu")                                            # Default to CPU execution.
 
 
 @dataclass
 class TomatoPredictionPipeline:
     """Inference pipeline bundling preprocessing, model, device, and label metadata."""
 
-    model:           nn.Module              # Loaded PyTorch model in eval mode.
-    preprocess:      Any                    # Backbone-aligned torchvision preprocessing transform.
-    class_names:     List[str]              # Ordered class labels indexed by output logit position.
-    arch:            str                    # Normalized architecture identifier.
-    device:          torch.device           # Execution device for tensors and model weights.
-    checkpoint_path: Path = DEFAULT_CHECKPOINT_PATH # Source checkpoint path when loaded from disk.
+    model:           nn.Module                                            # Loaded PyTorch model in eval mode.
+    preprocess:      Any                                                  # Backbone-aligned torchvision preprocessing transform.
+    class_names:     List[str]                                            # Ordered class labels indexed by output logit position.
+    arch:            str                                                  # Normalized architecture identifier.
+    device:          torch.device                                         # Execution device for tensors and model weights.
+    checkpoint_path: Path = DEFAULT_CHECKPOINT_PATH                       # Source checkpoint path when loaded from disk.
 
     @staticmethod
     def _normalize_state_dict(state_dict: Dict[str, torch.Tensor]) -> Dict[str, torch.Tensor]:
         """Strip known wrapper prefixes (e.g. `base_model.`, `module.`) from checkpoint keys."""
-        prefixes                  = ("base_model.", "module.")  # Common wrappers from training scripts and DataParallel.
+        prefixes                  = ("base_model.", "module.")            # Common wrappers from training scripts and DataParallel.
         normalized: Dict[str, torch.Tensor] = {}
 
         for key, tensor in state_dict.items():
             clean_key             = key
             for prefix in prefixes:
                 if clean_key.startswith(prefix):
-                    clean_key     = clean_key[len(prefix) :]  # Remove wrapper prefix so bare torchvision keys match.
+                    clean_key     = clean_key[len(prefix) :]              # Remove wrapper prefix so bare torchvision keys match.
                     break
             normalized[clean_key] = tensor
 
@@ -158,9 +158,15 @@ class TomatoPredictionPipeline:
             class_names     = list(DEFAULT_CLASS_NAMES)
 
         # Build the bare backbone with the swapped head, normalize keys, and restore weights.
-        model               = _build_inference_model(arch=arch_key, num_classes=len(class_names))
+        model               = _build_inference_model(
+                                arch        = arch_key, 
+                                num_classes = len(class_names)
+                                )
         state_dict          = cls._normalize_state_dict(raw_state_dict)
-        model.load_state_dict(state_dict, strict=True)  # Fail loudly if architecture/head still mismatches.
+        model.load_state_dict(
+          state_dict, 
+          strict = True
+        )                                                                 # Fail loudly if architecture/head still mismatches.
 
         # Move to the target device and lock inference behavior (disable dropout, freeze BatchNorm stats).
         target_device       = _select_device(device)
@@ -184,7 +190,7 @@ class TomatoPredictionPipeline:
         device:          Optional[Union[str, torch.device]] = None,
     ) -> "TomatoPredictionPipeline":
         """Load a saved `.pth` checkpoint into a ready-to-call inference pipeline."""
-        ckpt_path           = Path(checkpoint_path)            # Normalize string/Path input.
+        ckpt_path           = Path(checkpoint_path)                       # Normalize string/Path input.
         if not ckpt_path.is_file():
             raise FileNotFoundError(f"Checkpoint not found: {ckpt_path}") # Fail fast on missing file.
 
